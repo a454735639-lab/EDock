@@ -1,0 +1,10 @@
+node_modules
+dist
+client/dist
+.git
+.workbuddy
+.env
+.env.*
+*.log
+tests
+deploy

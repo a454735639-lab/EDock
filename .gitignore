@@ -1,0 +1,30 @@
+# 依赖与构建产物
+node_modules/
+dist/
+client/dist/
+*.tsbuildinfo
+
+# 本地环境变量与真实凭据（切勿提交）
+.env
+.env.*
+!.env.example
+.nas_env
+*.pem
+*.key
+
+# 镜像包 / 压缩包
+*.tar.gz
+*.tgz
+*.zip
+
+# 本地工作数据与调试产物
+.workbuddy/
+.playwright-cli/
+*.log
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+

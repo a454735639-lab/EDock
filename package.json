@@ -1,0 +1,37 @@
+{
+  "name": "edock",
+  "version": "1.6.0",
+  "private": true,
+  "description": "EDock - universal self-hosted Docker app store for NAS, servers and any Docker host",
+  "license": "MIT",
+  "scripts": {
+    "dev:server": "tsx watch server/index.ts",
+    "dev:client": "vite --host 0.0.0.0",
+    "build": "tsc -p tsconfig.server.json && vite build",
+    "start": "node dist/server/server/index.js",
+    "test": "tsx --test --require ./tests/setup-env.cjs tests/*.test.ts",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit"
+  },
+  "dependencies": {
+    "dockerode": "^4.0.9",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "lucide-react": "^0.544.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "undici": "^6.29.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "@types/dockerode": "^3.3.43",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.6",
+    "@types/react": "^19.1.16",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.9"
+  }
+}
