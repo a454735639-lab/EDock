@@ -1,0 +1,57 @@
+# EDock 独立部署 compose（适配任意 Linux NAS / 服务器）
+# 前置步骤：
+#   1. 拉取镜像：docker pull stark324/edock:latest
+#      （离线环境也可 docker load -i 镜像 tar.gz 包后，将下方 image 改为导入的镜像名）
+#   2. 修改下方标注【修改】的两处配置
+#   3. 提前创建 EDock 配置目录并赋权（容器以 uid 1000 运行）：
+#      mkdir -p /share/Container/edock && chown -R 1000:1000 /share/Container/edock
+#   4. docker compose up -d
+#
+# 可省略项说明：
+#   - 会话签名密钥：无需配置，首次启动自动生成并持久化到 /data/.session-secret
+#   - 宿主机目录白名单：无需配置，部署后在「设置」页按需添加（媒体库、下载目录等）
+#   - EDOCK_PUBLIC_HOST：可选，用于生成应用"打开"链接；不填时按实际访问地址自动识别
+
+services:
+  edock:
+    image: stark324/edock:latest
+    container_name: edock
+    restart: unless-stopped
+    ports:
+      - "23100:8000"                            # 左侧为对外访问端口，可自行修改
+    environment:
+      EDOCK_PORT: "8000"
+      EDOCK_VERSION: "1.6.0"
+      # 【修改①】EDock 网页登录密码（最少 8 位，务必改掉）
+      EDOCK_PASSWORD: "change-me-to-your-password"
+      EDOCK_DATA_DIR: "/data"
+      # 【修改②】应用数据根目录 = 新安装应用的数据都建在这个宿主目录下
+      #          （群晖 /volume1/docker、威联通 /share/Container，按目标 NAS 实际路径改）
+      EDOCK_HOST_DATA_ROOT: "/share/Container"
+      EDOCK_DOCKER_SOCKET: "/var/run/docker.sock"
+      EDOCK_CONTAINER_PREFIX: "edock-"
+      TZ: "Asia/Shanghai"
+    volumes:
+      # 【修改②同源】EDock 自身配置/密钥/任务记录目录，按目标 NAS 实际路径改
+      - "/share/Container/edock:/data:rw"
+      # Docker 管理套接字：EDock 通过它创建与管理应用容器（路径一般不用改）
+      - "/var/run/docker.sock:/var/run/docker.sock:rw"
+    # 容器以 uid 1000 运行；若目标 NAS 上因权限起不来，先 chown 数据目录，仍不行再删除本行
+    # 注意：EDock 需要读写 /var/run/docker.sock。若日志报 socket 权限拒绝
+    # （群晖等 socket 属 root:root 660 的机型），二选一：
+    #   A. 直接删除本 user 行，让容器以 root 运行（最简单，功能完全相同）
+    #   B. 保留本行并添加 group_add 指向 socket 属组：
+    #      先执行 stat -c %g /var/run/docker.sock 得到 GID，再写 group_add: ["<GID>"]
+    user: "1000:0"
+    healthcheck:
+      # 用 wget 而非 node -e：避免不同 NAS 的 shell 引号差异；镜像已内置 wget。
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

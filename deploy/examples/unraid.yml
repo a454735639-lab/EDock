@@ -1,0 +1,48 @@
+# Unraid · Docker Compose 示例（需先安装 Compose 插件；直接拉取 Docker Hub 镜像）
+# 部署前替换 PASSWORD（SESSION_SECRET 已留空，首次启动自动生成）
+# 应用默认数据目录：/mnt/user/appdata；EDock 自身配置目录：/mnt/user/appdata/edock（请先创建并 chown -R 1000:1000）
+
+services:
+  edock:
+    image: stark324/edock:latest
+    container_name: edock
+    restart: unless-stopped
+    ports:
+      - "23100:8000"
+    environment:
+      NODE_ENV: "production"
+      EDOCK_PORT: "8000"
+      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
+      EDOCK_PASSWORD: "REPLACE_WITH_STRONG_PASSWORD"
+      # 会话密钥可留空：首次启动自动生成并持久化到 /data/.session-secret
+      EDOCK_SESSION_SECRET: ""
+      EDOCK_DATA_DIR: "/data"
+      EDOCK_HOST_DATA_ROOT: "/mnt/user/appdata"
+      EDOCK_DOCKER_SOCKET: "/var/run/docker.sock"
+      EDOCK_PUBLIC_HOST: ""
+      EDOCK_CONTAINER_PREFIX: "edock-"
+      EDOCK_ALLOWED_HOST_PATHS: "/mnt/user/appdata"
+      TZ: "Asia/Shanghai"
+    volumes:
+      - /mnt/user/appdata/edock:/data:rw
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+    group_add:
+      - "0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

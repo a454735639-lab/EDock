@@ -1,0 +1,57 @@
+# EDock 极空间专用变量版（Compose + .env 双框部署）
+#
+# 部署步骤（极空间 Docker → Compose → 新增项目）：
+#   1. 镜像默认直接拉取 Docker Hub 的 stark324/edock（极空间需能访问 Docker Hub 或已配镜像加速器）；
+#      若离线导入 tar 包，请把下方 image 改成导入后的镜像名
+#   2. 填「项目名称」（如 edock）、「存储位置」（如 /Volume1/docker/edock）
+#   3. 上方 Compose 框：粘贴本文件全部内容
+#   4. 勾「添加 .env」→ 下方框：粘贴 zspace.env.example 全部内容，并改掉【必改】项
+#   5. 勾「创建项目后立即启动」→ 创建
+#
+# 必改项（在 .env 框里改，不要改本文件）：
+#   EDOCK_PASSWORD      登录密码（≥8 位，建议 20 位以上）
+#   EDOCK_DIR           EDock 自身配置目录（宿主机绝对路径）
+#   EDOCK_HOST_DATA_ROOT 应用默认数据根目录（宿主机绝对路径）
+#
+# 设计说明：
+#   - 纯 image 部署，无 build 段：极空间 GUI 没有源码上下文，build 会失败
+#   - image 标签与容器内 EDOCK_VERSION 共用同一个变量，版本只改一处
+#   - 会话密钥留空即可，首次启动自动生成并持久化到 ${EDOCK_DIR}/.session-secret
+#   - 容器以 uid 1000 运行；若因权限起不来，把 user 那行改成 "0:0" 再创建
+
+services:
+  edock:
+    image: stark324/edock:${EDOCK_VERSION:-1.6.0}
+    container_name: edock
+    restart: unless-stopped
+    ports:
+      - "${EDOCK_LISTEN_PORT:-23100}:8000"
+    environment:
+      NODE_ENV: "production"
+      EDOCK_PORT: "8000"
+      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
+      EDOCK_PASSWORD: ${EDOCK_PASSWORD:?请在 .env 框设置登录密码 EDOCK_PASSWORD}
+      EDOCK_SESSION_SECRET: "${EDOCK_SESSION_SECRET:-}"
+      EDOCK_DATA_DIR: "/data"
+      EDOCK_HOST_DATA_ROOT: ${EDOCK_HOST_DATA_ROOT:?请在 .env 框设置应用数据根目录 EDOCK_HOST_DATA_ROOT}
+      EDOCK_DOCKER_SOCKET: "/var/run/docker.sock"
+      EDOCK_PUBLIC_HOST: "${EDOCK_PUBLIC_HOST:-}"
+      EDOCK_CONTAINER_PREFIX: "${EDOCK_CONTAINER_PREFIX:-edock-}"
+      EDOCK_ALLOWED_HOST_PATHS: "${EDOCK_ALLOWED_HOST_PATHS:-}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - "${EDOCK_DIR:?请在 .env 框设置 EDock 自身配置目录 EDOCK_DIR}:/data:rw"
+      - "/var/run/docker.sock:/var/run/docker.sock:rw"
+    user: "1000:0"
+    healthcheck:
+      # 用 wget 而非 node -e：避免不同 NAS 的 shell 引号差异；镜像已内置 wget。
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

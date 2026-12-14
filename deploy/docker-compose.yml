@@ -1,0 +1,64 @@
+# EDock 通用部署模板（Linux / 群晖 / 绿联 / 极空间 / Unraid / 威联通 / Windows Docker Desktop）
+# 定位：本文件用于「克隆源码后本地构建镜像」（保留 build 段，镜像名为本地标签 EDOCK_IMAGE）。
+#       想直接拉取 Docker Hub 成品镜像（stark324/edock:latest），请用 README 第 1 节的 compose 或 deploy/standalone-compose.yml。
+# 用法：
+#   1. 在仓库根目录执行 cp .env.example .env，填写 EDOCK_PASSWORD（EDOCK_SESSION_SECRET 可留空自动生成）
+#   2. 修改 .env 里的 EDOCK_HOST_DATA_ROOT（应用默认数据目录）与 EDOCK_DATA_PATH（EDock 自身配置目录）
+#   3. 创建目录并给配置目录赋权（容器以 uid 1000 运行，Linux/NAS 执行）：
+#      mkdir -p "$EDOCK_HOST_DATA_ROOT" "$EDOCK_DATA_PATH" && sudo chown -R 1000:1000 "$EDOCK_DATA_PATH"
+#   4. docker compose -f deploy/docker-compose.yml up -d --build
+#
+# 路径约定（与 NAS 品牌无关）：
+#   - EDOCK_HOST_DATA_ROOT = 宿主机路径，所有新建容器的数据都放这里
+#   - EDOCK_DATA_PATH      = 宿主机路径，映射到容器 /data，只放 EDock 自己的配置
+#   - 容器内 /data         = EDock 配置目录，不用于应用数据 bind mount
+#   - 应用数据由 Docker daemon 直接在 EDOCK_HOST_DATA_ROOT 下创建，EDock 容器无需看到该目录
+
+services:
+  edock:
+    image: ${EDOCK_IMAGE:-edock:1.6.0}
+    build:
+      context: ..
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    container_name: ${EDOCK_CONTAINER_NAME:-edock}
+    restart: unless-stopped
+    ports:
+      - "${EDOCK_LISTEN_PORT:-23100}:8000"
+    environment:
+      NODE_ENV: "production"
+      EDOCK_PORT: "8000"
+      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
+      EDOCK_PASSWORD: ${EDOCK_PASSWORD:?请设置 EDOCK_PASSWORD}
+      EDOCK_SESSION_SECRET: "${EDOCK_SESSION_SECRET:-}"
+      EDOCK_DATA_DIR: "/data"
+      EDOCK_HOST_DATA_ROOT: ${EDOCK_HOST_DATA_ROOT:?请设置应用默认数据目录的宿主机绝对路径}
+      EDOCK_DOCKER_SOCKET: ${EDOCK_DOCKER_SOCKET:-/var/run/docker.sock}
+      EDOCK_PUBLIC_HOST: ${EDOCK_PUBLIC_HOST:-}
+      EDOCK_CONTAINER_PREFIX: ${EDOCK_CONTAINER_PREFIX:-edock-}
+      EDOCK_ALLOWED_HOST_PATHS: ${EDOCK_ALLOWED_HOST_PATHS:-}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ${EDOCK_DATA_PATH:?请设置 EDock 自身配置目录的宿主机绝对路径}:/data:rw
+      - ${EDOCK_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:rw
+    group_add:
+      - ${DOCKER_GID:-0}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

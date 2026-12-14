@@ -1,0 +1,52 @@
+# 图形界面通用粘贴模板（威联通 Container Station 3 / 群晖 Container Manager 等）
+# 镜像直接从 Docker Hub 拉取（stark324/edock:latest），无需源码目录。
+# 复制后替换 4 处占位符，再点「验证 → 创建」：
+#   EDOCK_DIR   = EDock 自身配置目录（宿主机绝对路径，需提前 mkdir -p 并 chown -R 1000:1000）
+#   DATA_ROOT   = 应用默认数据目录（宿主机绝对路径，EDock 会自动建 <容器名>/<数据目录>）
+#   PASSWORD    = 强登录密码
+#   SECRET      = 随机会话密钥（也可把值改为 "" 留空，首次启动自动生成并持久化）
+# 其它平台的现成路径示例见 deploy/examples/；如需本地源码构建请用 deploy/docker-compose.yml。
+
+services:
+  edock:
+    image: stark324/edock:latest
+    container_name: edock
+    restart: unless-stopped
+    ports:
+      - "23100:8000"
+    environment:
+      NODE_ENV: "production"
+      EDOCK_PORT: "8000"
+      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
+      EDOCK_PASSWORD: "<PASSWORD>"
+      EDOCK_SESSION_SECRET: "<SECRET>"
+      EDOCK_DATA_DIR: "/data"
+      EDOCK_HOST_DATA_ROOT: "<DATA_ROOT>"
+      EDOCK_DOCKER_SOCKET: "/var/run/docker.sock"
+      EDOCK_PUBLIC_HOST: ""
+      EDOCK_CONTAINER_PREFIX: "edock-"
+      EDOCK_ALLOWED_HOST_PATHS: "<DATA_ROOT>"
+      TZ: "Asia/Shanghai"
+    volumes:
+      - "<EDOCK_DIR>:/data:rw"
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+    group_add:
+      - "0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
