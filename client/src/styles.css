@@ -365,8 +365,11 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .floating-window {
   right: 28px; bottom: 0; display: flex; align-items: center; gap: 9px;
   padding: 10px 14px; font-size: 12px; font-weight: 700; color: #244372;
+  text-decoration: none; cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
   animation: float 5s ease-in-out infinite;
 }
+.floating-window:hover { background: rgba(255, 255, 255, 0.88); border-color: rgba(255, 255, 255, 0.95); }
 
 /* 应用列表 */
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; margin: 30px 0 12px; }
@@ -1060,6 +1063,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 :root[data-theme="dark"] .hero-window { background: rgba(30, 44, 72, 0.72); border-color: rgba(255, 255, 255, 0.12); }
 :root[data-theme="dark"] .window-app,
 :root[data-theme="dark"] .floating-window { color: #dce8ff; }
+:root[data-theme="dark"] .floating-window:hover { background: rgba(44, 62, 98, 0.88); border-color: rgba(255, 255, 255, 0.26); }
 :root[data-theme="dark"] .window-app-copy span { color: rgba(220, 232, 255, .65); }
 :root[data-theme="dark"] .window-install { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16); color: #dce8ff; }
 :root[data-theme="dark"] .window-install:hover { background: rgba(255, 255, 255, .16); }

@@ -3034,7 +3034,16 @@ export default function App() {
                           </div>
                         </div>
                       </div>
-                      <div className="hero-window floating-window" aria-hidden="true"><Github size={17} /> GitHub 主页</div>
+                      <a
+                        className="hero-window floating-window"
+                        href="https://github.com/chqmoon/EDock"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="在新标签页打开 EDock GitHub 主页"
+                        title="https://github.com/chqmoon/EDock"
+                      >
+                        <Github size={17} /> GitHub 主页
+                      </a>
                     </div>
                   </section>
                 )}
