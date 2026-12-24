@@ -95,15 +95,17 @@ function repairFixture(): AppTemplate {
 
 async function withRepairResponse(
   response: Record<string, unknown>,
-  run: (baseUrl: string, requests: string[]) => Promise<void>,
+  run: (baseUrl: string, requests: string[], systemPrompts: string[]) => Promise<void>,
 ): Promise<void> {
   const requests: string[] = [];
+  const systemPrompts: string[] = [];
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => {
       const parsed = JSON.parse(body) as { messages: Array<{ role: string; content: string }> };
       requests.push(parsed.messages.find((item) => item.role === 'user')?.content ?? '');
+      systemPrompts.push(parsed.messages.find((item) => item.role === 'system')?.content ?? '');
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(response) } }] }));
     });
@@ -112,7 +114,7 @@ async function withRepairResponse(
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   try {
-    await run(`http://127.0.0.1:${address.port}/v1`, requests);
+    await run(`http://127.0.0.1:${address.port}/v1`, requests, systemPrompts);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
@@ -216,4 +218,78 @@ test('Compose 原文 cap_add 经白名单过滤后写入模板，AI 臆造的非
   }, 'ai');
   assert.deepEqual(t.caps, ['NET_ADMIN', 'NET_RAW']);
   assert.ok(!t.caps.includes('SYS_ADMIN'));
+});
+
+test('AI 修复入口降权失败：user 被剥离，PUID/PGID 触发最小能力集且产生真实 env 变更', async () => {
+  const original = sanitizeTemplate({
+    id: 'trackferry', name: 'trackferry', image: 'madrays/trackferry:latest',
+    ports: [{ host: 18561, container: 18561 }],
+    probe: { type: 'http', port: 18561, path: '/', timeoutSeconds: 120, expectedStatus: [200, 301, 302, 401, 403] },
+    volumes: [{ path: 'data', mount: '/data' }],
+    env: { TZ: '{TZ}', TRACKFERRY_LISTEN: ':18561' },
+    networkMode: 'host', docs: 'https://github.com/madrays/trackferry', notes: 'trackferry host 网络',
+  }, 'custom', { allowHostNetwork: true });
+  assert.equal(original.caps, undefined);
+
+  const output = {
+    ...original,
+    user: '1000:1000',
+    env: { ...original.env, PUID: '1000', PGID: '1000' },
+    notes: `${original.notes}；已按 PUID/PGID 补充运行用户声明。`,
+  };
+  await withRepairResponse({ summary: '补 PUID/PGID 让服务端自动推导最小降权能力', template: output }, async (baseUrl, _requests, systemPrompts) => {
+    const result = await repairAppTemplate(original, {
+      attempt: 1,
+      error: '容器在验证期间反复重启（最近退出码 1）',
+      diagnostics: 'entrypoint: drop privileges setuid/setgid failed: operation not permitted',
+      previousRepairs: [],
+    }, settings(baseUrl));
+
+    assert.ok(!('user' in result.template), 'user 不得进入修复后模板');
+    assert.equal(result.template.env.PUID, '1000');
+    assert.equal(result.template.env.PGID, '1000');
+    assert.equal(result.template.networkMode, 'host');
+    for (const cap of ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETGID', 'SETUID']) {
+      assert.ok(result.template.caps?.includes(cap), `缺少自动推导能力 ${cap}`);
+    }
+    assert.ok(result.changes.includes('env.PUID') && result.changes.includes('env.PGID'), '必须真实改变 env 而非只改 notes');
+    assert.ok(systemPrompts[0].includes('不支持 user') && systemPrompts[0].includes('"PUID": "1000"'), '修复提示词须明确禁用 user 并给出 PUID 正路');
+  });
+});
+
+test('AI 单模板生成提示词要求自降权镜像声明 PUID/PGID，生成模板自动获得最小能力集', async () => {
+  const systemPrompts: string[] = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      const parsed = JSON.parse(body) as { messages: Array<{ role: string; content: string }> };
+      systemPrompts.push(parsed.messages.find((item) => item.role === 'system')?.content ?? '');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({
+          template: {
+            id: 'trackferry', name: 'trackferry', image: 'madrays/trackferry:latest',
+            ports: [{ host: 28561, container: 18561 }],
+            probe: { type: 'http', path: '/', timeoutSeconds: 120, expectedStatus: [200] },
+            volumes: [{ path: 'data', mount: '/data' }],
+            env: { TZ: '{TZ}', PUID: '1000', PGID: '1000' },
+            docs: 'https://github.com/madrays/trackferry',
+          },
+        }) } }],
+      }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    const template = await generateAppTemplate('添加 madrays/trackferry', settings(`http://127.0.0.1:${address.port}/v1`));
+    assert.ok(systemPrompts[0].includes('不支持 user') && systemPrompts[0].includes('"PUID": "1000"'), '单模板提示词须引导 PUID/PGID 且禁用 user');
+    assert.equal(template.env.PUID, '1000');
+    assert.ok(template.caps?.includes('SETUID') && template.caps?.includes('CHOWN'));
+    assert.ok(!('user' in template));
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });

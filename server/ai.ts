@@ -46,7 +46,9 @@ const SYSTEM_PROMPT = `你是 Docker 应用模板生成器。根据用户描述�
 4. 时区用 "{TZ}" 占位。
 5. 只生成单个容器。若用户要求 ERPNext、GitLab、Discourse、OnlyOffice 等明确需要多容器协作的应用，优先内置入口；若仍生成单容器，只能作为主服务模板并在 notes 明确说明其余依赖，不能声称完整支持。
 6. 不要把 /etc、/var/run、/proc、/sys 等系统目录作为挂载点。
- 7. 数据库等纯 TCP 服务使用 serviceType=tcp 和 tcp 探针；Web 应用填写官方健康检查路径，不确定时用 / 并允许 200/301/302/401/403。`;
+ 7. 数据库等纯 TCP 服务使用 serviceType=tcp 和 tcp 探针；Web 应用填写官方健康检查路径，不确定时用 / 并允许 200/301/302/401/403。
+8. 模板不支持 user（运行用户）字段，禁止输出 user（会被系统直接丢弃）。
+9. 若镜像入口脚本以 root 启动后需自行降权（如 linuxserver.io 全家桶、madrays/trackferry 等官方支持 PUID/PGID 的镜像），必须在 env 中声明大写 "PUID": "1000"、"PGID": "1000"；服务端据此自动补最小降权能力集（CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID），缺了 PUID/PGID 会因 operation not permitted 退出码 1 反复重启。仅在镜像官方支持 PUID/PGID 时添加，不要给不支持的镜像乱加。`;
 
 const CANDIDATE_SYSTEM_PROMPT = `你是 Docker 部署方案研究员。用户给出镜像名或项目名，服务端已抓取 Docker Hub 与 GitHub 公开资料。
 只输出 JSON 数组，包含 1 到 3 个候选方案，按推荐度排序。每项格式：
@@ -78,7 +80,8 @@ const CANDIDATE_SYSTEM_PROMPT = `你是 Docker 部署方案研究员。用户给
 3. 密钥写 "{RANDOM_PASSWORD}" 或 "{SECRET:name}"，时区写 "{TZ}"；不要输出明文密码。
 4. volumes.path 只能是相对目录名；禁止系统目录、Docker socket、privileged。
 5. 不确定的内容用低置信度并在 summary 中说明，不能声称已实际运行。
-6. sources 为空表示公开检索失败。此时若你确信该名称对应知名的官方开源项目，可以输出 1 个候选：镜像名按官方仓库惯例（owner/项目名）填写，confidence 用 "low"，summary 首句必须写「公开检索失败，以下基于模型知识，请核对镜像名与端口」；端口不确定时给出该应用文档上最常见的 Web 容器端口。完全不认识这个名称才输出 []。`;
+6. sources 为空表示公开检索失败。此时若你确信该名称对应知名的官方开源项目，可以输出 1 个候选：镜像名按官方仓库惯例（owner/项目名）填写，confidence 用 "low"，summary 首句必须写「公开检索失败，以下基于模型知识，请核对镜像名与端口」；端口不确定时给出该应用文档上最常见的 Web 容器端口。完全不认识这个名称才输出 []。
+7. 模板不支持 user（运行用户）字段，禁止输出 user（会被系统直接丢弃）。若镜像入口脚本以 root 启动后需自行 setuid/setgid/chown 降权（如 linuxserver.io 全家桶、madrays/trackferry 等官方支持 PUID/PGID 的镜像），必须在 template.env 中声明大写 "PUID": "1000"、"PGID": "1000"，服务端会据此自动补最小降权能力集（CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID），避免 CapDrop ALL 下报 operation not permitted 退出码 1。仅在镜像官方支持 PUID/PGID 时添加。`;
 
 const COMPOSE_SYSTEM_PROMPT = `你是 Docker Compose / docker run 命令到 EDock 模板的转换助手。用户粘贴了自己找到的 Compose 或 docker run 命令。
 只输出 JSON 对象：
@@ -1569,8 +1572,10 @@ export async function repairAppTemplate(
 1. 先依据错误和日志判断根因，只做必要且最小的修改；证据不足或无法修复时原样返回 template，并在 summary 说明，禁止为改而改。
 2. 优先修正环境变量、容器端口、挂载路径或真实健康路径；保持 id、name 不变。仅当输入 imagePinned !== true 时才可调整镜像 tag；imagePinned=true 时完整镜像引用是硬锁。
 3. 禁止新增或扩大 capabilities、Docker socket、host 网络、command、entrypoint、stack、系统目录挂载等权限；原模板已有 host 或 imagePinned 时必须原样保留，不能靠改 bridge 或降级镜像伪造修复。
-4. 不得把失败伪装成成功：不能把 Web 探针改为 TCP，不能把 5xx 加入 expectedStatus，不能只靠延长超时掩盖启动错误。
-5. 不要重复既往无效修复。密钥仍用 {RANDOM_PASSWORD} 或 {SECRET:name}，时区用 {TZ}，不要编造真实密钥。`;
+4. 模板不支持 user（运行用户）字段：任何 user 输出都会被系统静默丢弃，禁止在 template 里输出 user，也禁止只在 notes 里写「已设置 user=...」冒充修复。
+5. 入口降权失败专用路径：若容器日志显示入口脚本以 root 启动后执行 setuid/setgid/chown 报 operation not permitted（退出码 1、反复重启），且该镜像官方支持 PUID/PGID（如 linuxserver.io、madrays/trackferry），正确修复是在 env 中补大写 "PUID": "1000" 和 "PGID": "1000"。服务端检测到 env 含 PUID/PGID 会自动推导最小降权能力集（CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID），这属于系统认可的 env 声明，不违反第 3 条。不要反复尝试无效的 user 字段。若镜像不支持 PUID/PGID 而必须指定运行用户，请在 summary 如实说明需改用官方 Compose 手动指定 user 部署，不要伪造已修复。
+6. 不得把失败伪装成成功：不能把 Web 探针改为 TCP，不能把 5xx 加入 expectedStatus，不能只靠延长超时掩盖启动错误。
+7. 不要重复既往无效修复。密钥仍用 {RANDOM_PASSWORD} 或 {SECRET:name}，时区用 {TZ}，不要编造真实密钥。`;
   const payload = await callChatJson(settings, system, JSON.stringify({
     template,
     attempt: request.attempt,
@@ -1589,7 +1594,7 @@ export async function repairAppTemplate(
     name: template.name,
     category: template.category,
   };
-  for (const field of ['stack', 'command', 'entrypoint', 'networkMode', 'noCapDrop', 'dockerSocket', 'aliases', 'network', 'devices', 'privileged']) {
+  for (const field of ['stack', 'command', 'entrypoint', 'networkMode', 'noCapDrop', 'dockerSocket', 'aliases', 'network', 'devices', 'privileged', 'user']) {
     delete candidate[field];
   }
   if (template.caps?.length) candidate.caps = [...template.caps];

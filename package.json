@@ -1,6 +1,6 @@
 {
   "name": "edock",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "EDock - universal self-hosted Docker app store for NAS, servers and any Docker host",
   "author": "Stark-C (https://github.com/chqmoon)",

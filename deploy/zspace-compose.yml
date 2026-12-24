@@ -21,7 +21,7 @@
 
 services:
   edock:
-    image: stark324/edock:${EDOCK_VERSION:-1.6.0}
+    image: stark324/edock:${EDOCK_VERSION:-1.6.1}
     container_name: edock
     restart: unless-stopped
     ports:
@@ -29,7 +29,7 @@ services:
     environment:
       NODE_ENV: "production"
       EDOCK_PORT: "8000"
-      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
+      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.1}"
       EDOCK_PASSWORD: ${EDOCK_PASSWORD:?请在 .env 框设置登录密码 EDOCK_PASSWORD}
       EDOCK_SESSION_SECRET: "${EDOCK_SESSION_SECRET:-}"
       EDOCK_DATA_DIR: "/data"

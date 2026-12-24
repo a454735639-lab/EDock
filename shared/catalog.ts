@@ -260,7 +260,7 @@ export const APP_CATALOG: AppTemplate[] = [
     env: { ADMIN_TOKEN: '{RANDOM_PASSWORD}', TZ: '{TZ}' },
     aliases: ['qnap-vaultwarden', 'vaultwarden'],
     docs: 'https://github.com/dani-garcia/vaultwarden',
-    notes: '请通过 HTTPS 或可信内网访问，安装后显示的 Admin Token 仅出现一次。',
+    notes: '局域网纯 HTTP（http://IP:端口）会被浏览器禁用 WebCrypto 导致白屏或无法登录，请用 HTTPS 反代或 localhost 访问并配置 DOMAIN；初始 Admin Token 可在详情页查看。',
     tags: ['密码', '安全'],
     hasSecret: true,
   },

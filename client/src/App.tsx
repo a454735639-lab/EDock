@@ -45,6 +45,7 @@ import {
 import { CATEGORIES } from '../../shared/catalog';
 import { applyImageTag, splitImageTag, withDefaultTag } from '../../shared/image';
 import { defaultVolumeValues, volumeEditorGroups, volumeOptionOverrides, type VolumeEditorGroup } from '../../shared/volumes';
+import { isJobDisplaySuccess, shouldNotifyInstallCompletion } from '../../shared/job-status';
 import type { AiDiagnoseReport, AiTemplateCandidate, AppTemplate, AuthState, CatalogApp, DuplicateContainerInfo, HostPortUse, ImageArchResult, ImageTagListResult, InstallJob, MirrorResult, PublicSettings, TemplateValidationReport, UninstallPreview, UpdateCheckResult, UpgradeAssessmentResult } from '../../shared/types';
 import { api, ApiError, type InstallOptionsPayload, type RuntimeInfo } from './api';
 
@@ -1543,17 +1544,18 @@ function TaskCenterModal({
             const currentStep = job.steps.find((step) => step.status === 'running')
               ?? [...job.steps].reverse().find((step) => step.status === 'done' || step.status === 'error');
             const isValidation = job.kind === 'validation';
+            const displaySuccess = isJobDisplaySuccess(job);
             const doneLabel = isValidation ? '验证完成' : '安装完成';
             const failLabel = isValidation ? '验证失败' : '安装失败';
             return (
               <div className="task-row" key={job.id}>
                 <button className="task-row-open" onClick={() => onSelect(job)}>
-                  <span className={`task-status-icon ${job.status}`}>
-                    {job.status === 'running' ? <RefreshCw size={17} className="spin" /> : job.status === 'success' ? <Check size={17} /> : <CircleAlert size={17} />}
+                  <span className={`task-status-icon ${job.status === 'running' ? 'running' : displaySuccess ? 'success' : 'error'}`}>
+                    {job.status === 'running' ? <RefreshCw size={17} className="spin" /> : displaySuccess ? <Check size={17} /> : <CircleAlert size={17} />}
                   </span>
                   <span className="task-row-main">
                     <strong>{job.appName}{isValidation && <em className="task-kind">入库验证</em>}</strong>
-                    <small>{job.status === 'running' ? (currentStep?.message || currentStep?.label || '正在处理') : job.status === 'success' ? doneLabel : (job.error ?? failLabel)}</small>
+                    <small>{job.status === 'running' ? (currentStep?.message || currentStep?.label || '正在处理') : displaySuccess ? doneLabel : (job.error ?? failLabel)}</small>
                     <time>{new Date(job.startedAt).toLocaleString('zh-CN', { hour12: false })}</time>
                   </span>
                   <span className="task-row-action">{job.status === 'running' ? '查看进度' : '查看结果'}<ChevronRight size={15} /></span>
@@ -2758,7 +2760,7 @@ export default function App() {
   useEffect(() => {
     for (const job of jobs) {
       const previous = observedJobs.current.get(job.id);
-      if (previous === 'running' && job.status !== 'running' && !notifiedJobs.current.has(job.id)) {
+      if (previous === 'running' && job.status !== 'running' && !notifiedJobs.current.has(job.id) && shouldNotifyInstallCompletion(job)) {
         notifiedJobs.current.add(job.id);
         void finishInstall(job);
       }

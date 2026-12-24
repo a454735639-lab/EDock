@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://hub.docker.com/r/stark324/edock"><img src="https://img.shields.io/docker/v/stark324/edock/1.6.0?label=Docker%20Hub&logo=docker&logoColor=white" alt="Docker Hub"></a>
+  <a href="https://hub.docker.com/r/stark324/edock"><img src="https://img.shields.io/docker/v/stark324/edock/1.6.1?label=Docker%20Hub&logo=docker&logoColor=white" alt="Docker Hub"></a>
   <img src="https://img.shields.io/badge/Docker-20.10%2B-2496ED?logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/Platform-NAS%20%7C%20Linux%20%7C%20Windows-7A8C99" alt="Platform">
 </p>

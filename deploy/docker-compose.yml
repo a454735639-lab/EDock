@@ -16,7 +16,7 @@
 
 services:
   edock:
-    image: ${EDOCK_IMAGE:-edock:1.6.0}
+    image: ${EDOCK_IMAGE:-edock:1.6.1}
     build:
       context: ..
       args:

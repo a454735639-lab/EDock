@@ -73,7 +73,7 @@ test('EDOCK_VERSION 为空串或纯空格时回退到 package.json 版本', () =
   assert.equal(loadConfigVersion('   '), pkgVersion);
 });
 
-test('EDOCK_VERSION 与 package.json 均不可用时兜底 1.6.0', () => {
-  assert.equal(loadConfigVersion(undefined, true), '1.6.0');
-  assert.equal(loadConfigVersion('', true), '1.6.0');
+test('EDOCK_VERSION 与 package.json 均不可用时兜底 1.6.1', () => {
+  assert.equal(loadConfigVersion(undefined, true), '1.6.1');
+  assert.equal(loadConfigVersion('', true), '1.6.1');
 });

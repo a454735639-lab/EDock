@@ -24,7 +24,7 @@ function readPackageVersion(): string {
       // 尝试下一个候选路径
     }
   }
-  return '1.6.0';
+  return '1.6.1';
 }
 
 const schema = z.object({
@@ -37,7 +37,7 @@ const schema = z.object({
   // 会话签名密钥：未提供时自动生成并持久化到数据目录，重启不失效（简化独立部署）。
   sessionSecret: z.string().optional(),
   publicHost: z.string().optional(),
-  version: z.string().default('1.6.0'),
+  version: z.string().default('1.6.1'),
   containerPrefix: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).default('edock-'),
   timezone: z.string().min(1).default('Asia/Shanghai'),
   allowedHostPaths: z.string().optional(),
