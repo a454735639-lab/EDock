@@ -29,7 +29,6 @@ services:
     environment:
       NODE_ENV: "production"
       EDOCK_PORT: "8000"
-      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
       EDOCK_PASSWORD: ${EDOCK_PASSWORD:?请设置 EDOCK_PASSWORD}
       EDOCK_SESSION_SECRET: "${EDOCK_SESSION_SECRET:-}"
       EDOCK_DATA_DIR: "/data"

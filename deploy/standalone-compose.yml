@@ -21,7 +21,6 @@ services:
       - "23100:8000"                            # 左侧为对外访问端口，可自行修改
     environment:
       EDOCK_PORT: "8000"
-      EDOCK_VERSION: "1.6.0"
       # 【修改①】EDock 网页登录密码（最少 8 位，务必改掉）
       EDOCK_PASSWORD: "change-me-to-your-password"
       EDOCK_DATA_DIR: "/data"

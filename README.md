@@ -61,7 +61,6 @@ services:
     environment:
       NODE_ENV: "production"
       EDOCK_PORT: "8000"
-      EDOCK_VERSION: "1.6.0"
       EDOCK_PASSWORD: "换成你的强密码"       # ≥8 位，建议 20 位以上
       EDOCK_SESSION_SECRET: ""             # 留空则首次启动自动生成并持久化
       EDOCK_DATA_DIR: "/data"

@@ -13,7 +13,6 @@ services:
     environment:
       NODE_ENV: "production"
       EDOCK_PORT: "8000"
-      EDOCK_VERSION: "${EDOCK_VERSION:-1.6.0}"
       EDOCK_PASSWORD: "REPLACE_WITH_STRONG_PASSWORD"
       # 会话密钥可留空：首次启动自动生成并持久化到 /data/.session-secret
       EDOCK_SESSION_SECRET: ""

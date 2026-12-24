@@ -4,6 +4,29 @@ import path from 'node:path';
 import { z } from 'zod';
 import { normalizeHostPath } from './hostpath';
 
+/**
+ * 镜像版本号兜底：显式 EDOCK_VERSION 优先（兼容内部 -rN 热修），未设置时读取镜像内 package.json，
+ * 避免 compose 里写死 EDOCK_VERSION 导致升级 latest 后界面版本号停留在旧值。
+ */
+function readPackageVersion(): string {
+  const candidates = [
+    path.resolve(process.cwd(), 'package.json'),
+    path.resolve(__dirname, '../package.json'),
+    path.resolve(__dirname, '../../../package.json'),
+  ];
+  for (const file of candidates) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(file, 'utf8')) as { name?: unknown; version?: unknown };
+      if (pkg && pkg.name === 'edock' && typeof pkg.version === 'string' && pkg.version.trim()) {
+        return pkg.version.trim();
+      }
+    } catch {
+      // 尝试下一个候选路径
+    }
+  }
+  return '1.6.0';
+}
+
 const schema = z.object({
   port: z.coerce.number().int().min(1).max(65535).default(8000),
   dataDir: z.string().min(1).default('/data'),
@@ -29,7 +52,7 @@ const parsed = schema.safeParse({
   password: process.env.EDOCK_PASSWORD,
   sessionSecret: process.env.EDOCK_SESSION_SECRET,
   publicHost: process.env.EDOCK_PUBLIC_HOST,
-  version: process.env.EDOCK_VERSION,
+  version: process.env.EDOCK_VERSION?.trim() || readPackageVersion(),
   containerPrefix: process.env.EDOCK_CONTAINER_PREFIX,
   timezone: process.env.TZ,
   allowedHostPaths: process.env.EDOCK_ALLOWED_HOST_PATHS,
